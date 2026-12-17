@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>抖音直播互动特效台</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f5f7fb; color: #1f2329; font-family: "Microsoft YaHei", sans-serif; padding: 18px 22px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px 18px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(30,40,60,.08); }
+  h2 { font-size: 16px; margin-bottom: 10px; color: #1f2329; }
+  h2 .dot { color: #fe2c55; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type=text] { padding: 8px 12px; border: 1px solid #d8dee8; border-radius: 8px; font-size: 14px; background: #fff; color: #1f2329; }
+  input[type=text]:focus { outline: 2px solid #ffd0d9; border-color: #fe2c55; }
+  button { padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .b-main { background: #fe2c55; color: #fff; }
+  .b-plain { background: #eef1f6; color: #444; }
+  .b-test { background: #eaf1ff; color: #2b5cb8; }
+  #roomId { width: 300px; }
+  #stat { font-size: 14px; color: #2e7d32; }
+  #stat.err { color: #c62828; }
+  #counts { font-size: 14px; color: #555; background: #f6f8fb; border: 1px solid #e8edf3;
+            padding: 7px 14px; border-radius: 999px; }
+
+  #toggleBox { display: flex; gap: 12px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; background: #f6f8fb;
+            border: 1px solid #e3e8ef; padding: 8px 14px; border-radius: 999px; cursor: pointer; user-select: none; }
+  .switch input { accent-color: #fe2c55; width: 16px; height: 16px; cursor: pointer; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: #6b7280; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #eef1f6; }
+  td { padding: 6px 8px; border-bottom: 1px solid #f2f4f8; vertical-align: middle; }
+  .matpath { color: #2e7d32; font-size: 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis;
+             white-space: nowrap; display: inline-block; vertical-align: middle; }
+  .noact { color: #b0b7c3; font-size: 12px; }
+  td input[type=number] { width: 60px; padding: 5px 6px; border: 1px solid #d8dee8; border-radius: 6px; }
+  .fxsel { padding: 5px 8px; border: 1px solid #d8dee8; border-radius: 6px; background: #fff; font-size: 12.5px; }
+  .b-mini { padding: 5px 10px; font-size: 12.5px; }
+  .b-del  { background: #fdecec; color: #c62828; padding: 5px 10px; font-size: 12.5px; }
+  .price { color: #b8860b; font-size: 12px; margin-left: 4px; }
+
+  .pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .pager button { padding: 5px 12px; }
+  .pager span { color: #6b7280; font-size: 13px; }
+  #giftSearch { width: 220px; }
+  .tip { color: #8a919c; font-size: 12.5px; line-height: 1.8; margin-top: 8px; }
+  .footer-note { color: #b0b7c3; font-size: 12px; text-align: center; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h2><span class="dot">●</span> 直播间连接</h2>
+  <div class="row">
+    <input type="text" id="roomId" value="40005636595" placeholder="直播间ID">
+    <button class="b-main" id="btnConn" onclick="connect()">连接直播间</button>
+    <button class="b-plain" onclick="disconnect()">断开</button>
+    <span id="stat">未连接</span>
+    <span id="counts">👍 0 &nbsp; 🎁 0 &nbsp; ⛓️ 0 &nbsp; 🧡 0 &nbsp; 💬 0</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="dot">●</span> 事件开关</h2>
+  <div id="toggleBox"></div>
+  <div class="tip">弹幕与进场默认关闭；关闭后对应行为不触发任何特效，也不计入统计。</div>
+</div>
+
+<div class="card">
+  <h2><span class="dot">●</span> 手动测试</h2>
+  <div class="row">
+    <button class="b-test" onclick="test('like')">👍 点赞</button>
+    <button class="b-test" onclick="test('follow')">⛓️ 关注</button>
+    <button class="b-test" onclick="test('fanclub')">🧡 粉丝团</button>
+    <button class="b-test" onclick="test('chat')">💬 弹幕</button>
+    <button class="b-test" onclick="test('member')">🚪 进场</button>
+    <button class="b-test" onclick="testGift()">🎁 测试已映射礼物</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="dot">●</span> 触发素材映射（行为 → 素材文件）</h2>
+  <table id="behaviorTable"></table>
+
+  <h2 style="margin-top:16px;"><span class="dot">●</span> 礼物映射（抖音礼物目录，每页 10 条）</h2>
+  <div class="row" style="margin-bottom:8px;">
+    <input type="text" id="giftSearch" placeholder="搜索礼物名…" oninput="onSearch()">
+    <button class="b-plain" onclick="clearSearch()">清空搜索</button>
+    <button class="b-main" onclick="addCustomGift()">＋ 手动添加礼物</button>
+  </div>
+  <table id="giftTable"></table>
+  <div class="pager">
+    <button class="b-plain" onclick="pagePrev()">上一页</button>
+    <span id="pageInfo"></span>
+    <button class="b-plain" onclick="pageNext()">下一页</button>
+  </div>
+  <div class="tip">
+    礼物目录来自<b>抖音开放平台官方数据</b>与<b>真实直播间采集</b>交叉整理；直播中收到目录外的礼物会<b>自动收录</b>到目录里。
+    <b>未设置素材/特效的礼物不触发任何动作</b>。素材支持<b>多选</b>（可反复点"添加素材"累加），触发时<b>随机播放其中一个</b>。
+    内置特效下拉框可绑定 12 种粒子特效。修改自动保存。
+  </div>
+</div>
+
+<div class="footer-note">特效层已全屏置顶运行 · Ctrl+Alt+Q 退出整个程序 · 关闭本窗口即退出</div>
+
+<script>
+/* ============ 礼物目录：官方数据 + 真实采集交叉整理 ============ */
+const GIFT_CATALOG = [
+  ['小心心', 1], ['玫瑰', 1], ['抖音音符', 1], ['人气票', 1], ['樱花', 1],
+  ['抱拳了铁子', 1], ['碰拳', 1], ['粉丝团灯牌', 1], ['欢呼号角', 1], ['舞鞋', 1],
+  ['仙女棒', 1], ['黄色仙女棒', 1], ['蓝色仙女棒', 1], ['绿色仙女棒', 1], ['紫色仙女棒', 1],
+  ['大啤酒', 2], ['你真好看', 2], ['欢乐拼图', 5], ['板砖', 5], ['棒棒糖', 9],
+  ['鲜花', 10], ['能力药丸', 10], ['11月你好', 11], ['加油鸭', 15], ['魔法镜', 19],
+  ['送你花花', 49], ['小云朵', 50], ['甜甜圈', 52], ['爱你哟', 52], ['爱的纸鹤', 99],
+  ['Love灯牌', 99], ['Thuglife', 99], ['亲吻', 99], ['能量电池', 99], ['比心', 199],
+  ['礼花筒', 199], ['爱的爆炸', 199], ['定情钻戒', 199], ['星星点灯', 268], ['桃运滚滚', 288],
+  ['比心兔兔', 299], ['爱的守护', 299], ['大金链', 299], ['心花怒放', 388], ['旅拍兔兔', 399],
+  ['花开烂漫', 466], ['热气球', 520], ['真的爱你', 520], ['表白气球', 521], ['桃花签', 666],
+  ['嗨聊花花', 666], ['一起摇摆', 666], ['浪漫花火', 599], ['万象烟花', 688], ['动感光波', 699],
+  ['日出相伴', 726], ['掌上萌珠', 800], ['魔法镜奇遇', 888], ['超级空投', 888], ['草莓甜点', 666],
+  ['环球旅行车', 650], ['庆典趴', 2999], ['神秘空投', 520], ['生命药水', 999], ['超能喷射', 1200],
+  ['私人飞机', 3000], ['梦幻城堡', 2888], ['豪华火箭', 6666], ['游艇', 3888], ['老铁', 3999],
+  ['兰博基尼', 5200], ['七彩玫瑰', 21000], ['火山爆发', 13140], ['稀有宝箱', 3000], ['至尊礼炮', 66666]
+];
+
+const BUILTIN_BEHAVIORS = [
+  { key: 'like',    label: '👍 点赞' },
+  { key: 'follow',  label: '⛓️ 关注' },
+  { key: 'fanclub', label: '🧡 粉丝团' },
+  { key: 'chat',    label: '💬 弹幕' },
+  { key: 'member',  label: '🚪 进场' }
+];
+
+/* 内置特效库（与 overlay 的 FX 注册表一一对应） */
+const EFFECT_LIST = [
+  { id: 'lock',      label: '⛓️ X锁链(空格×5解锁)' },
+  { id: 'bomb',      label: '💣 炸弹爆炸' },
+  { id: 'hearts',    label: '💖 满屏爱心' },
+  { id: 'petals',    label: '🌹 玫瑰花瓣雨' },
+  { id: 'fireworks', label: '🎆 烟花绽放' },
+  { id: 'confetti',  label: '🎉 彩带雨' },
+  { id: 'meteor',    label: '☄️ 流星飞过' },
+  { id: 'coins',     label: '🪙 金币雨' },
+  { id: 'lightning', label: '⚡ 闪电' },
+  { id: 'flames',    label: '🔥 火焰喷射' },
+  { id: 'bubbles',   label: '🫧 梦幻泡泡' },
+  { id: 'stars',     label: '✨ 星光闪烁' }
+];
+
+let mappings = {};          // key -> { path, dur }
+let allGiftsExtra = [];     // 自动收录/手动添加的目录外礼物
+let toggles = { like: true, follow: true, gift: true, fanclub: true, chat: false, member: false };
+
+const TOGGLE_LABELS = [
+  { key: 'like',    label: '👍 点赞' },
+  { key: 'follow',  label: '⛓️ 关注' },
+  { key: 'gift',    label: '🎁 礼物' },
+  { key: 'fanclub', label: '🧡 粉丝团' },
+  { key: 'chat',    label: '💬 弹幕' },
+  { key: 'member',  label: '🚪 进场' }
+];
+
+const PAGE_SIZE = 10;
+let page = 0;
+let searchText = '';
+
+function giftCatalogAll() {
+  const names = GIFT_CATALOG.map(g => g[0]);
+  for (const n of allGiftsExtra) if (!names.includes(n)) names.push(n);
+  return names;
+}
+function giftPrice(name) {
+  const hit = GIFT_CATALOG.find(g => g[0] === name);
+  return hit ? hit[1] : null;
+}
+
+async function init() {
+  const cfg = await window.api.loadConfig();
+  if (cfg) {
+    mappings = cfg.mappings || {};
+    allGiftsExtra = cfg.allGiftsExtra || [];
+    toggles = Object.assign(toggles, cfg.toggles || {});
+  }
+  renderToggles(); renderBehaviorTable(); renderGiftTable(); pushAll();
+}
+function pushAll() { window.api.pushConfig({ mappings, toggles }); }
+function persist() { pushAll(); window.api.saveConfig({ mappings, toggles, allGiftsExtra }); }
+
+/* ============ 开关 ============ */
+function renderToggles() {
+  document.getElementById('toggleBox').innerHTML = TOGGLE_LABELS.map(t => `
+    <label class="switch">
+      <input type="checkbox" ${toggles[t.key] ? 'checked' : ''}
+        onchange="toggles['${t.key}'] = this.checked; persist();"> ${t.label}
+    </label>`).join('');
+}
+
+/* ============ 行为映射表 ============ */
+function renderBehaviorTable() {
+  let html = '<tr><th>行为</th><th>素材</th><th>内置特效</th><th>显示时长(s)</th><th></th></tr>';
+  for (const b of BUILTIN_BEHAVIORS) html += rowHTML(b.key, b.label, 'behavior');
+  document.getElementById('behaviorTable').innerHTML = html;
+}
+
+function pathsOf(m) { return m ? (m.paths || (m.path ? [m.path] : [])) : []; }
+
+function rowHTML(key, label, kind) {
+  const m = mappings[key] || {};
+  const ps = pathsOf(m);
+  let mat;
+  if (ps.length === 1) mat = `<span class="matpath" title="${ps[0]}">${ps[0].split(/[\\/]/).pop()}</span>`;
+  else if (ps.length > 1) mat = `<span class="matpath" title="${ps.join('\n')}">📁 ${ps.length}个素材(随机): ${ps[0].split(/[\\/]/).pop()} …</span>`;
+  else if (m.fx) mat = `<span class="matpath">内置:${(EFFECT_LIST.find(e => e.id === m.fx) || {}).label || m.fx}</span>`;
+  else mat = `<span class="noact">${kind === 'gift' ? '未映射(无动作)' : ((key === 'like' || key === 'follow') ? '仅计数锁链' : '未映射(无动作)')}</span>`;
+  const fxOptions = ['<option value="">不绑定</option>']
+    .concat(EFFECT_LIST.map(e => `<option value="${e.id}" ${m.fx === e.id ? 'selected' : ''}>${e.label}</option>`))
+    .join('');
+  return `<tr>
+    <td>${label}</td>
+    <td>
+      <button class="b-plain b-mini" onclick="pickMat('${key}')">添加素材</button>
+      ${(ps.length || m.fx) ? `<button class="b-del" onclick="clearMat('${key}')">清除</button>` : ''}
+      ${mat}
+    </td>
+    <td><select class="fxsel" onchange="setFx('${key}', this.value)">${fxOptions}</select></td>
+    <td><input type="number" min="0" step="0.5" value="${m.dur ?? ''}" placeholder="默认"
+         onchange="setDur('${key}', this.value)"></td>
+    <td></td>
+  </tr>`;
+}
+function setFx(key, v) {
+  if (!v) {
+    if (mappings[key]) {
+      delete mappings[key].fx;
+      // 只有素材也没了才删除整条映射，避免清特效时误删已绑素材
+      if (!mappings[key].path && !pathsOf(mappings[key]).length) delete mappings[key];
+    }
+  }
+  else {
+    const m = mappings[key] || (mappings[key] = {});
+    m.fx = v;
+  }
+  persist(); renderBehaviorTable(); renderGiftTable();
+}
+
+async function pickMat(key) {
+  const arr = await window.api.selectMaterial();
+  if (arr && arr.length) {
+    const m = mappings[key] || (mappings[key] = {});
+    m.paths = pathsOf(m).concat(arr);
+    delete m.path;   // 旧结构迁移到 paths 数组
+    persist(); renderBehaviorTable(); renderGiftTable();
+  }
+}
+function clearMat(key) {
+  delete mappings[key];
+  persist(); renderBehaviorTable(); renderGiftTable();
+}
+function setDur(key, v) {
+  const m = mappings[key] || (mappings[key] = {});
+  m.dur = parseFloat(v) || 0;
+  persist();
+}
+
+/* ============ 礼物映射表（分页） ============ */
+function filteredGifts() {
+  const all = giftCatalogAll();
+  if (!searchText) return all;
+  return all.filter(n => n.includes(searchText));
+}
+function renderGiftTable() {
+  const list = filteredGifts();
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  if (page >= totalPages) page = totalPages - 1;
+  if (page < 0) page = 0;
+  const slice = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  let html = '<tr><th>礼物</th><th>素材</th><th>内置特效</th><th>显示时长(s)</th><th></th></tr>';
+  if (!slice.length) html += '<tr><td colspan="5" style="color:#999;">没有匹配的礼物</td></tr>';
+  for (const name of slice) {
+    const p = giftPrice(name);
+    const label = name + (p ? `<span class="price">${p}抖币</span>` : '');
+    html += rowHTML('gift_' + name, label, 'gift');
+  }
+  document.getElementById('giftTable').innerHTML = html;
+  document.getElementById('pageInfo').textContent = `第 ${page + 1} / ${totalPages} 页 · 共 ${list.length} 种礼物`;
+}
+function pagePrev() { page--; renderGiftTable(); }
+function pageNext() { page++; renderGiftTable(); }
+function onSearch() { searchText = document.getElementById('giftSearch').value.trim(); page = 0; renderGiftTable(); }
+function clearSearch() { document.getElementById('giftSearch').value = ''; searchText = ''; page = 0; renderGiftTable(); }
+function addCustomGift() {
+  const name = prompt('输入礼物名称（以直播间实际显示为准）：');
+  if (!name) return;
+  name = name.trim();
+  if (!name) return;
+  if (giftCatalogAll().includes(name)) return alert('目录中已存在该礼物');
+  allGiftsExtra.push(name);
+  persist();
+  searchText = name; page = 0;
+  document.getElementById('giftSearch').value = name;
+  renderGiftTable();
+}
+
+/* ============ 直播间连接与事件分发 ============ */
+let ws = null;
+const stat = document.getElementById('stat');
+let counts = { like: 0, gift: 0, follow: 0, fanclub: 0, chat: 0 };
+let likeLastTotal = -1;
+
+function connect() {
+  const id = document.getElementById('roomId').value.trim();
+  if (!id) return alert('请输入直播间ID');
+  disconnect();
+  likeLastTotal = -1;
+  ws = new WebSocket('ws://127.0.0.1:1088/ws/' + id);
+  ws.onopen = () => setStat('已连接，等待开播状态…', false);
+  ws.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.type === 'system') { setStat('状态：' + (d.status_text || d.message), d.live === false); return; }
+    const nick = d.user?.nickname || '';
+    switch (d.method) {
+      case 'WebcastLikeMessage': {
+        if (!toggles.like) break;
+        let delta = Number(d.count);
+        if (!Number.isFinite(delta) || delta <= 0) delta = 1;
+        if (delta > 500) delta = 500;
+        const t = Number(d.total);
+        if (Number.isFinite(t) && t >= 0) {
+          if (likeLastTotal >= 0 && t > likeLastTotal && (t - likeLastTotal) <= 2000) delta = t - likeLastTotal;
+          likeLastTotal = t;
+        }
+        counts.like += delta;
+        window.api.emitEvent({ t: 'like', n: delta });
+        break;
+      }
+      case 'WebcastGiftMessage': {
+        if (!toggles.gift) break;
+        const name = d.gift?.name || '';
+        if (!name) break;
+        counts.gift++;
+        if (!giftCatalogAll().includes(name)) {   // 真实数据自动收录
+          allGiftsExtra.push(name);
+          persist(); renderGiftTable();
+        }
+        const key = 'gift_' + name;
+        const gm = mappings[key];
+        if (gm && (pathsOf(gm).length || gm.fx)) {
+          window.api.emitEvent({ t: key, name });
+        }
+        break;
+      }
+      case 'WebcastSocialMessage': {
+        if (!toggles.follow) break;
+        counts.follow++;
+        window.api.emitEvent({ t: 'follow', nick });   // 用 nick 字段，横幅才能显示昵称
+        break;
+      }
+      case 'WebcastFansclubMessage': {
+        if (!toggles.fanclub) break;
+        counts.fanclub++;
+        window.api.emitEvent({ t: 'fanclub', nick });
+        break;
+      }
+      case 'WebcastChatMessage': {
+        if (!toggles.chat) break;
+        counts.chat++;
+        window.api.emitEvent({ t: 'chat', nick, content: d.content || '' });
+        break;
+      }
+      case 'WebcastMemberMessage': {
+        if (!toggles.member) break;
+        window.api.emitEvent({ t: 'member', nick });
+        break;
+      }
+    }
+    renderCounts();
+  };
+  ws.onclose = () => setStat('连接已关闭', true);
+  ws.onerror = () => setStat('❌ 连接失败：请确认 douyinLive 正在运行', true);
+  ws._t = setInterval(() => { if (ws?.readyState === 1) ws.send('ping'); }, 30000);
+}
+function disconnect() { if (ws) { clearInterval(ws._t); ws.close(); ws = null; } setStat('未连接', true); }
+function setStat(s, isErr) { const el = document.getElementById('stat'); el.textContent = s; el.className = isErr ? 'err' : ''; }
+function renderCounts() {
+  document.getElementById('counts').innerHTML =
+    `👍 ${counts.like} &nbsp; 🎁 ${counts.gift} &nbsp; ⛓️ ${counts.follow} &nbsp; 🧡 ${counts.fanclub} &nbsp; 💬 ${counts.chat}`;
+}
+
+/* ============ 手动测试：只触发当前绑定的素材/特效（不计入锁链） ============ */
+const BEHAVIOR_LABELS = { like: '点赞', follow: '关注', fanclub: '粉丝团', chat: '弹幕', member: '进场' };
+function test(k) {
+  const m = mappings[k];
+  const bound = m && (pathsOf(m).length || m.fx);
+  if (!bound && k !== 'chat') return alert(`“${BEHAVIOR_LABELS[k]}”未绑定素材或特效，请先在上方映射表中配置`);
+  if (k === 'like') window.api.emitEvent({ t: 'like', n: 5, test: true });
+  else if (k === 'chat') window.api.emitEvent({ t: 'chat', nick: '测试用户', content: '这条弹幕会飘过屏幕~', test: true });
+  else if (k === 'member') window.api.emitEvent({ t: 'member', nick: '测试观众', test: true });
+  else if (k === 'fanclub') window.api.emitEvent({ t: 'fanclub', nick: '测试粉丝', test: true });
+  else window.api.emitEvent({ t: k, name: '', test: true });
+}
+function testGift() {
+  const mapped = Object.keys(mappings).filter(k => k.startsWith('gift_') && (pathsOf(mappings[k]).length || mappings[k].fx));
+  if (!mapped.length) return alert('还没有任何礼物设置了素材或绑定特效，请先在礼物映射里配置');
+  const pick = mapped[Math.floor(Math.random() * mapped.length)];   // 多个已映射礼物随机抽一个
+  window.api.emitEvent({ t: pick, name: pick.slice(5), test: true });
+}
+
+init();
+</script>
+</body>
+</html>

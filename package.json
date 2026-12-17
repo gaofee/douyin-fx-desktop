@@ -1,0 +1,12 @@
+{
+  "name": "douyin-fx-desktop",
+  "version": "1.0.0",
+  "description": "抖音直播互动桌面特效台",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.4.11"
+  }
+}
